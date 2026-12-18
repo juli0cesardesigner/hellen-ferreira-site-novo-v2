@@ -503,6 +503,7 @@ export async function createBooking(data: {
   paymentType: 'deposit' | 'full';
   packageType: 'digital' | 'print';
   selectedTier?: number;
+  packageId?: string;
   locationType?: 'estudio' | 'externo';
   locationDetails?: string;
 }) {
@@ -562,10 +563,11 @@ export async function createBooking(data: {
   const endM = totalMinutes % 60;
   const endTimeStr = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}:00`;
 
-  // 3. Determinar os valores baseados no Tier_Order
-  const selectedPackage = session.session_packages
-    ?.filter((p: Package) => p.is_active)
-    ?.find((p: Package) => p.tier_order === tier);
+  // 3. Determinar os valores baseados no ID do pacote ou Tier_Order
+  const activePackages = session.session_packages?.filter((p: Package) => p.is_active !== false) || [];
+  const selectedPackage =
+    (data.packageId ? activePackages.find((p: Package) => p.id === data.packageId) : undefined) ||
+    activePackages.find((p: Package) => p.tier_order === tier);
     
   if (!selectedPackage) return { error: "Pacote não encontrado ou inativo." };
 
@@ -869,9 +871,11 @@ export async function fetchSessionDetails(id: string) {
       return { session: null };
     }
 
-    // Ordenar pacotes por tier_order
+    // Filtrar pacotes ativos e ordenar por tier_order
     if (session.session_packages) {
-      session.session_packages.sort((a: { tier_order: number }, b: { tier_order: number }) => a.tier_order - b.tier_order);
+      session.session_packages = session.session_packages
+        .filter((p: { is_active?: boolean }) => p.is_active !== false)
+        .sort((a: { tier_order: number }, b: { tier_order: number }) => a.tier_order - b.tier_order);
     }
 
     return { session };
@@ -922,9 +926,11 @@ export async function fetchSessionBySlug(slug: string) {
       return { session: null };
     }
 
-    // Ordenar pacotes por tier_order
+    // Filtrar pacotes ativos e ordenar por tier_order
     if (session.session_packages) {
-      session.session_packages.sort((a: { tier_order: number }, b: { tier_order: number }) => a.tier_order - b.tier_order);
+      session.session_packages = session.session_packages
+        .filter((p: { is_active?: boolean }) => p.is_active !== false)
+        .sort((a: { tier_order: number }, b: { tier_order: number }) => a.tier_order - b.tier_order);
     }
 
     return { session };

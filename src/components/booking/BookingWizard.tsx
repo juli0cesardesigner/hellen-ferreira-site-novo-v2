@@ -50,6 +50,7 @@ interface MercadoPagoBrickSettings {
 interface BookingWizardProps {
   initialSessionId?: string;
   initialTier?: number;
+  initialPackageId?: string;
   initialModality?: 'digital' | 'print';
 }
 
@@ -87,6 +88,7 @@ function getCookie(name: string): string | null {
 export default function BookingWizard({ 
   initialSessionId = "be68f0ac-d486-4cad-8ea4-3eed090ffada", 
   initialTier = 1,
+  initialPackageId,
   initialModality = 'digital'
 }: BookingWizardProps) {
   const { showToast } = useToast();
@@ -173,8 +175,11 @@ export default function BookingWizard({
     setStep('payment');
   };
 
-  // Determinar o pacote ativo baseado no Tier selecionado
-  const activePackage = session?.session_packages?.find((p: Package) => p.tier_order === selectedTier) || session?.session_packages?.[0];
+  // Determinar o pacote ativo baseado no ID ou Tier selecionado
+  const activePackage =
+    (initialPackageId ? session?.session_packages?.find((p: Package) => p.id === initialPackageId) : undefined) ||
+    session?.session_packages?.find((p: Package) => p.tier_order === selectedTier) ||
+    session?.session_packages?.[0];
 
   // Carregar regras de Natal para restrição de local
   const [natalLocationOverride, setNatalLocationOverride] = useState<'all' | 'estudio' | 'externo' | null>(null);
@@ -685,6 +690,7 @@ export default function BookingWizard({
       paymentType,
       packageType,
       selectedTier,
+      packageId: activePackage?.id,
       locationType: supportsLocationChoice ? locationType : 'estudio',
       locationDetails: supportsLocationChoice && locationType === 'externo' ? locationDetails : undefined,
     });
@@ -763,11 +769,39 @@ export default function BookingWizard({
     setFormData({ ...formData, cpf: value });
   };
 
-  const copyPixCode = () => {
-    if (pixData?.qrCode) {
-      navigator.clipboard.writeText(pixData.qrCode);
-      showToast("Código Pix copiado!", "success");
+  const copyPixCode = async () => {
+    if (!pixData?.qrCode) return;
+
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(pixData.qrCode);
+        showToast("Código Pix copiado!", "success");
+        return;
+      }
+    } catch {
+      // Fallback para contextos onde Clipboard API é bloqueada (ex.: in-app browsers/iframes)
     }
+
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = pixData.qrCode;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.left = "-9999px";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand("copy");
+      document.body.removeChild(textarea);
+
+      if (copied) {
+        showToast("Código Pix copiado!", "success");
+        return;
+      }
+    } catch {
+      // Ignore fallback errors and surface manual copy guidance below
+    }
+
+    showToast("Não foi possível copiar automaticamente. Selecione o código acima.", "error");
   };
 
   const dayNamesShort = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -1234,9 +1268,9 @@ export default function BookingWizard({
                   <ChevronLeft size={14} /> VOLTAR
                 </button>
 
-                {/* Card de Resumo da Sessão */}
-                <div className="bg-white p-3.5 rounded-xl border border-[#E6DFD3]/80 shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-0.5">
-                  <p className="font-bold text-[#2C2A29] text-[14px]">
+                {/* Resumo da Sessão (Sem box, centralizado e compacto) */}
+                <div className="text-center py-1 space-y-0.5">
+                  <p className="font-bold text-[#2C2A29] text-[15px] tracking-tight">
                     {selectedDate ? new Date(selectedDate + "T12:00:00").toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }) : ''} às {selectedTime.substring(0, 5)}h
                   </p>
                   <p className="text-[#8C8681] text-[12px] font-light">
@@ -1252,17 +1286,17 @@ export default function BookingWizard({
                     <button
                       type="button"
                       onClick={() => setPackageType('digital')}
-                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 ${
+                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                         packageType === 'digital'
                           ? 'border-[#9E6053] bg-white ring-1 ring-[#9E6053]/40 shadow-sm'
                           : 'border-[#E6DFD3] bg-white hover:border-[#9E6053]/30'
                       }`}
                     >
-                      <span className={`text-[12px] ${packageType === 'digital' ? 'font-bold text-[#9E6053]' : 'font-medium text-[#2C2A29]'}`}>
-                        Apenas digital
-                      </span>
-                      <span className="text-base font-serif text-[#2C2A29]">
+                      <span className="text-lg md:text-xl font-serif font-medium text-[#2C2A29]">
                         R$ {activePackage?.price_digital}
+                      </span>
+                      <span className={`text-[11px] ${packageType === 'digital' ? 'font-bold text-[#9E6053]' : 'font-normal text-[#8C8681]'}`}>
+                        Apenas digital
                       </span>
                     </button>
 
@@ -1270,17 +1304,17 @@ export default function BookingWizard({
                     <button
                       type="button"
                       onClick={() => setPackageType('print')}
-                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 ${
+                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                         packageType === 'print'
                           ? 'border-[#9E6053] bg-white ring-1 ring-[#9E6053]/40 shadow-sm'
                           : 'border-[#E6DFD3] bg-white hover:border-[#9E6053]/30'
                       }`}
                     >
-                      <span className={`text-[12px] ${packageType === 'print' ? 'font-bold text-[#9E6053]' : 'font-medium text-[#2C2A29]'}`}>
-                        {activePackage?.upgrade_label || "Digital + impressa"}
-                      </span>
-                      <span className="text-base font-serif text-[#2C2A29]">
+                      <span className="text-lg md:text-xl font-serif font-medium text-[#2C2A29]">
                         R$ {activePackage?.price_print}
+                      </span>
+                      <span className={`text-[11px] ${packageType === 'print' ? 'font-bold text-[#9E6053]' : 'font-normal text-[#8C8681]'}`}>
+                        {activePackage?.upgrade_label || "Digital + impressa"}
                       </span>
                     </button>
                   </div>
@@ -1294,17 +1328,17 @@ export default function BookingWizard({
                     <button
                       type="button"
                       onClick={() => setPaymentType('deposit')}
-                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 ${
+                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                         paymentType === 'deposit'
                           ? 'border-[#9E6053] bg-white ring-1 ring-[#9E6053]/40 shadow-sm'
                           : 'border-[#E6DFD3] bg-white hover:border-[#9E6053]/30'
                       }`}
                     >
-                      <span className={`text-[12px] ${paymentType === 'deposit' ? 'font-bold text-[#9E6053]' : 'font-medium text-[#2C2A29]'}`}>
-                        Só a reserva
-                      </span>
-                      <span className="text-base font-serif text-[#2C2A29]">
+                      <span className="text-lg md:text-xl font-serif font-medium text-[#2C2A29]">
                         R$ {depositPrice}
+                      </span>
+                      <span className={`text-[11px] ${paymentType === 'deposit' ? 'font-bold text-[#9E6053]' : 'font-normal text-[#8C8681]'}`}>
+                        Só a reserva
                       </span>
                     </button>
 
@@ -1312,17 +1346,17 @@ export default function BookingWizard({
                     <button
                       type="button"
                       onClick={() => setPaymentType('full')}
-                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 ${
+                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                         paymentType === 'full'
                           ? 'border-[#9E6053] bg-white ring-1 ring-[#9E6053]/40 shadow-sm'
                           : 'border-[#E6DFD3] bg-white hover:border-[#9E6053]/30'
                       }`}
                     >
-                      <span className={`text-[12px] ${paymentType === 'full' ? 'font-bold text-[#9E6053]' : 'font-medium text-[#2C2A29]'}`}>
-                        Valor total
-                      </span>
-                      <span className="text-base font-serif text-[#2C2A29]">
+                      <span className="text-lg md:text-xl font-serif font-medium text-[#2C2A29]">
                         R$ {packagePrice}
+                      </span>
+                      <span className={`text-[11px] ${paymentType === 'full' ? 'font-bold text-[#9E6053]' : 'font-normal text-[#8C8681]'}`}>
+                        Valor total
                       </span>
                     </button>
                   </div>

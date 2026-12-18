@@ -8,15 +8,15 @@ import { motion } from "framer-motion";
 import { DynamicImage } from "@/components/ui/DynamicImage";
 import { BookingCTA } from "@/components/booking/BookingCTA";
 import { fetchSessionDetails } from "@/lib/actions/booking-actions";
-import { SessionWithPackages } from "@/types/database";
+import { SessionWithPackages, Package } from "@/types/database";
 import { AttentionNoticeBox, AttentionNoticeBoxRef } from "@/components/ui/AttentionNoticeBox";
 
 export default function MensalMeninaPage() {
   const [galleryImages, setGalleryImages] = React.useState<string[]>([]);
   const [session, setSession] = React.useState<SessionWithPackages | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const [acceptedStyle, setAcceptedStyle] = React.useState(false);
-  const noticeRef = React.useRef<AttentionNoticeBoxRef>(null);
+  const [acceptedPkgId, setAcceptedPkgId] = React.useState<string | null>(null);
+  const noticeRefs = React.useRef<Record<string, AttentionNoticeBoxRef | null>>({});
 
   React.useEffect(() => {
     async function loadSession() {
@@ -68,7 +68,12 @@ export default function MensalMeninaPage() {
     );
   }
 
-  const pkg1 = session?.session_packages?.[0];
+  const activePackages = (session?.session_packages || []).filter((p: Package) => p.is_active !== false);
+  const isSinglePackage = activePackages.length === 1;
+  const gridColsClass =
+    activePackages.length >= 3
+      ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10 max-w-[1280px]"
+      : "grid-cols-1 md:grid-cols-2 gap-12 lg:gap-16 max-w-[1100px]";
 
   return (
     <div className="flex flex-col w-full bg-pearl">
@@ -129,88 +134,132 @@ export default function MensalMeninaPage() {
             <p className="text-text-light uppercase tracking-[0.4em] text-[10px] font-medium opacity-70">Valores por Sessão Mensal</p>
           </div>
 
-          <div className="max-w-[900px] mx-auto">
-            {pkg1 && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                className="bg-white rounded-sm border border-sand/30 flex flex-col md:flex-row transition-all duration-700 overflow-hidden"
-              >
-                <div className="relative h-80 md:h-auto md:w-1/2 overflow-hidden">
-                  <DynamicImage 
-                    category="mensal-menina"
-                    id="mensal"
-                    alt="Plano Mensal" 
-                    className="object-cover transition-transform duration-700 hover:scale-105"
-                  />
-                </div>
-                <div className="p-12 md:p-16 flex flex-col md:w-1/2">
-                  <div className="mb-14">
-                    <h3 className="text-4xl mb-4 text-blush">{pkg1.name}</h3>
-                    <p className="text-text-light italic font-serif text-lg">{pkg1.description || "Evolução registrada com delicadeza"}</p>
-                  </div>
-                  
-                  <ul className="space-y-6 mb-20 flex-grow">
-                    {(pkg1.features || [
-                      "10 Fotos escolhidas em alta resolução",
-                      "1 cenário minimalista",
-                      "Duração: Aproximadamente 40 min",
-                      "Incluso: Acessórios e Roupas",
-                      "Entrega em formato digital",
-                      "Galeria online personalizada"
-                    ]).map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-5 text-text-medium text-sm font-light">
-                        <Check className="w-4 h-4 text-blush mt-1 shrink-0" strokeWidth={1} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+          <div className={isSinglePackage ? "max-w-[900px] mx-auto" : `grid ${gridColsClass} mx-auto`}>
+            {activePackages.map((pkg, index) => {
+              const isAccepted = acceptedPkgId === pkg.id;
+              const features =
+                pkg.features && pkg.features.length > 0
+                  ? pkg.features
+                  : pkg.features === null && index === 0
+                    ? [
+                        "10 Fotos escolhidas em alta resolução",
+                        "1 cenário minimalista",
+                        "Duração: Aproximadamente 40 min",
+                        "Incluso: Acessórios e Roupas",
+                        "Entrega em formato digital",
+                        "Galeria online personalizada",
+                      ]
+                    : [];
 
-                  <div className="space-y-6 pt-12 border-t border-sand/20">
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
-                      <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">R$ {pkg1.price_digital}</span>
-                    </div>
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">{pkg1.upgrade_label}</span>
-                      <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">R$ {pkg1.price_print}</span>
-                    </div>
-                    <p className="text-[9px] text-text-light italic tracking-[0.1em] text-right">
-                      * Adicional de R$ 50 para participação de Pais e Irmãos
-                    </p>
-                  </div>
-                  
-                  <div className="pt-6 border-t border-sand/20">
-                    <AttentionNoticeBox
-                      ref={noticeRef}
-                      checked={acceptedStyle}
-                      onChange={setAcceptedStyle}
-                      title="Estilo e vestuário:"
-                    >
-                      Todo o acervo é fornecido por mim, com foco em suavidade e minimalismo. Não utilizo temas de personagens ou fantasias, mantendo a atenção voltada exclusivamente para o bebê.
-                    </AttentionNoticeBox>
-                  </div>
-
-                  <Link 
-                    href={acceptedStyle ? `/agendar/mensal/${pkg1.slug}` : '#'} 
-                    onClick={(e) => {
-                      if (!acceptedStyle) {
-                        e.preventDefault();
-                        noticeRef.current?.triggerAttention();
-                      }
-                    }}
-                    className={`mt-8 w-full py-6 text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium transition-all flex items-center justify-center gap-3 cursor-pointer ${
-                      acceptedStyle
-                        ? 'bg-blush text-white hover:bg-[#C29088]'
-                        : 'bg-gray-200 text-gray-400 hover:bg-gray-300'
-                    }`}
+              return (
+                <motion.div
+                  key={pkg.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.15 }}
+                  className={
+                    isSinglePackage
+                      ? "bg-white rounded-sm border border-sand/30 flex flex-col md:flex-row transition-all duration-700 overflow-hidden"
+                      : "bg-white rounded-sm border border-sand/30 flex flex-col h-full transition-all duration-700 overflow-hidden"
+                  }
+                >
+                  <div
+                    className={
+                      isSinglePackage
+                        ? "relative h-80 md:h-auto md:w-1/2 overflow-hidden"
+                        : "relative h-64 w-full overflow-hidden shrink-0"
+                    }
                   >
-                    Ver Agenda Disponível
-                  </Link>
-                </div>
-              </motion.div>
-            )}
+                    <DynamicImage
+                      category="mensal-menina"
+                      id={`pkg-${pkg.id}`}
+                      alt={pkg.name}
+                      className="object-cover transition-transform duration-700 hover:scale-105"
+                    />
+                  </div>
+                  <div
+                    className={
+                      isSinglePackage
+                        ? "p-12 md:p-16 flex flex-col md:w-1/2"
+                        : "p-10 md:p-14 flex flex-col flex-grow"
+                    }
+                  >
+                    <div className="mb-12">
+                      <h3 className="text-3xl md:text-4xl mb-4 text-blush">{pkg.name}</h3>
+                      {pkg.description && (
+                        <p className="text-text-light italic font-serif text-lg">{pkg.description}</p>
+                      )}
+                    </div>
+
+                    {features.length > 0 && (
+                      <ul className="space-y-5 mb-16 flex-grow">
+                        {features.map((item: string, i: number) => (
+                          <li key={i} className="flex items-start gap-5 text-text-medium text-sm font-light">
+                            <Check className="w-4 h-4 text-blush mt-1 shrink-0" strokeWidth={1} />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    <div className="space-y-6 pt-10 border-t border-sand/20 mt-auto">
+                      <div className="flex justify-between items-baseline gap-4">
+                        <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
+                        <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">
+                          R$ {pkg.price_digital}
+                        </span>
+                      </div>
+                      {Number(pkg.price_print) > 0 && (
+                        <div className="flex justify-between items-baseline gap-4">
+                          <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">
+                            {pkg.upgrade_label || "Digital + Impressão"}
+                          </span>
+                          <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">
+                            R$ {pkg.price_print}
+                          </span>
+                        </div>
+                      )}
+                      {isSinglePackage && (
+                        <p className="text-[9px] text-text-light italic tracking-[0.1em] text-right">
+                          * Adicional de R$ 50 para participação de Pais e Irmãos
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pt-6 border-t border-sand/20 mt-6">
+                      <AttentionNoticeBox
+                        ref={(el) => {
+                          noticeRefs.current[pkg.id] = el;
+                        }}
+                        checked={isAccepted}
+                        onChange={(val) => setAcceptedPkgId(val ? pkg.id : null)}
+                        title="Estilo e vestuário:"
+                      >
+                        Todo o acervo é fornecido por mim, com foco em suavidade e minimalismo. Não utilizo temas de personagens ou fantasias, mantendo a atenção voltada exclusivamente para o bebê.
+                      </AttentionNoticeBox>
+                    </div>
+
+                    <Link
+                      href={isAccepted ? `/agendar/mensal/${encodeURIComponent(pkg.slug || "")}` : "#"}
+                      onClick={(e) => {
+                        if (!isAccepted) {
+                          e.preventDefault();
+                          noticeRefs.current[pkg.id]?.triggerAttention();
+                        }
+                      }}
+                      className={`mt-8 w-full py-6 text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium transition-all flex items-center justify-center gap-3 cursor-pointer ${
+                        isAccepted
+                          ? "bg-blush text-white hover:bg-[#C29088]"
+                          : "bg-gray-200 text-gray-400 hover:bg-gray-300"
+                      }`}
+                    >
+                      Ver Agenda Disponível
+                    </Link>
+                  </div>
+                </motion.div>
+              );
+            })}
           </div>
 
       {/* 3.1. Extras Unitários */}

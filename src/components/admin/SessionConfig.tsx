@@ -463,7 +463,7 @@ export function SessionConfigSection({ onEditingChange }: { onEditingChange?: (e
           isOpen={!!packageManagerSession}
           onClose={() => setPackageManagerSession(null)}
           onUpdated={() => {
-            setPackageManagerSession(null);
+            loadSessions();
           }}
         />
       )}

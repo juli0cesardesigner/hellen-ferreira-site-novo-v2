@@ -12,6 +12,17 @@ interface PageProps {
 
 export const revalidate = 0;
 
+function findPackageBySlug(packages: Package[] | undefined, rawSlug: string): Package | undefined {
+  if (!packages || packages.length === 0) return undefined;
+  let decoded = rawSlug;
+  try {
+    decoded = decodeURIComponent(rawSlug);
+  } catch {
+    decoded = rawSlug;
+  }
+  return packages.find((p: Package) => p.slug === decoded || p.slug === rawSlug);
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; packageSlug: string }> }): Promise<Metadata> {
   const { slug, packageSlug } = await params;
   const { session } = await fetchSessionBySlug(slug);
@@ -20,7 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     return { title: "Serviço não encontrado | Hellen Ferreira" };
   }
 
-  const pkg = session.session_packages?.find((p: Package) => p.slug === packageSlug);
+  const pkg = findPackageBySlug(session.session_packages, packageSlug);
   const packageName = pkg ? pkg.name : "";
 
   return getCategoryDynamicMetadata({
@@ -41,7 +52,7 @@ export default async function AgendarPackagePage({ params, searchParams }: PageP
     notFound();
   }
 
-  const pkg = session.session_packages?.find((p: Package) => p.slug === packageSlug);
+  const pkg = findPackageBySlug(session.session_packages, packageSlug);
   
   if (!pkg) {
     // Se o slug do pacote não existir, podemos ou dar 404 ou redirecionar para o padrão
@@ -54,6 +65,7 @@ export default async function AgendarPackagePage({ params, searchParams }: PageP
     <BookingWizard 
       initialSessionId={session.id} 
       initialTier={pkg.tier_order}
+      initialPackageId={pkg.id}
       initialModality={initialModality}
     />
   );

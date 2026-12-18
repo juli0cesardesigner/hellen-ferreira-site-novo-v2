@@ -64,12 +64,13 @@ export default function CorporativoPage() {
     );
   }
 
-  const getPackage = (tier: number) => {
-    return session?.session_packages?.find((p: Package) => p.tier_order === tier);
-  };
-
-  const pkg1 = getPackage(1);
-  const pkg2 = getPackage(2);
+  const activePackages = (session?.session_packages || []).filter((p: Package) => p.is_active !== false);
+  const gridColsClass =
+    activePackages.length >= 3
+      ? "md:grid-cols-2 lg:grid-cols-3 max-w-[1280px]"
+      : activePackages.length === 2
+        ? "md:grid-cols-2 max-w-[1100px]"
+        : "max-w-[600px]";
 
   return (
     <div className="flex flex-col w-full bg-pearl">
@@ -130,138 +131,86 @@ export default function CorporativoPage() {
             <p className="text-text-light uppercase tracking-[0.4em] text-[10px] font-medium opacity-70">Posicionamento de mercado</p>
           </div>
 
-          <div className={`grid grid-cols-1 ${pkg1 && pkg2 ? 'md:grid-cols-2' : ''} gap-8 max-w-[1100px] mx-auto`}>
-            {/* Pacote Impacto */}
-            {pkg1 && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                className="bg-white rounded-sm border border-sand/30 flex flex-col h-full overflow-hidden"
-              >
-                {/* Imagem Superior */}
-                <div className="relative h-72 md:h-80 w-full overflow-hidden shrink-0">
-                  <DynamicImage 
-                    category="corporativo"
-                    id={`pkg-${Math.floor(Math.random() * 1000)}`}
-                    alt="Capa do Pacote" 
-                    className="object-cover transition-transform duration-1000 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-                </div>
-                
-                {/* Detalhes Abaixo */}
-                <div className="p-10 md:p-14 flex flex-col flex-grow bg-white relative z-10 -mt-4 mx-4 mb-4 rounded-sm shadow-sm">
-                  <div className="mb-10 text-center">
-                    <h3 className="text-3xl mb-4 text-text-dark">{pkg1.name}</h3>
-                    <p className="text-text-light italic font-serif text-lg">Retratos para Perfil Profissional</p>
-                  </div>
-                  
-                  <ul className="space-y-5 mb-14 flex-grow">
-                    {(pkg1.features && pkg1.features.length > 0 ? pkg1.features : [
-                      "15 Fotos em alta resolution",
-                      "Sessão exclusiva em estúdio",
-                      "Até 02 trocas de roupa",
-                      "Foco em retratos para LinkedIn/Instagram",
-                      "Consultoria para definição de poses",
-                      "Arquivo Digital de alta qualidade"
-                    ]).map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-4 text-text-medium text-sm font-light">
-                        <Check className="w-4 h-4 text-text-dark mt-1 shrink-0" strokeWidth={1} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+          <div className={`grid grid-cols-1 ${gridColsClass} gap-8 mx-auto`}>
+            {activePackages.map((pkg, index) => {
+              const isFeatured = index === 1 && activePackages.length >= 2;
+              const features = pkg.features || [];
 
-                  <div className="space-y-6 pt-10 border-t border-sand/20 text-center">
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
-                      <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">R$ {pkg1.price_digital}</span>
+              return (
+                <motion.div
+                  key={pkg.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.15 }}
+                  className={`bg-white rounded-sm border flex flex-col h-full overflow-hidden ${
+                    isFeatured ? "border-text-dark shadow-2xl" : "border-sand/30"
+                  }`}
+                >
+                  {/* Imagem Superior */}
+                  <div className="relative h-72 md:h-80 w-full overflow-hidden shrink-0">
+                    <DynamicImage
+                      category="corporativo"
+                      id={`pkg-${pkg.id}`}
+                      alt={pkg.name}
+                      className="object-cover transition-transform duration-1000 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
+                  </div>
+
+                  {/* Detalhes Abaixo */}
+                  <div className="p-10 md:p-14 flex flex-col flex-grow bg-white relative z-10 -mt-4 mx-4 mb-4 rounded-sm shadow-sm">
+                    <div className="mb-10 text-center">
+                      <h3 className="text-3xl mb-4 text-text-dark">{pkg.name}</h3>
+                      {pkg.description && (
+                        <p className="text-text-light italic font-serif text-lg">{pkg.description}</p>
+                      )}
                     </div>
-                    {pkg1.price_print > 0 && (
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">{pkg1.upgrade_label}</span>
-                      <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">R$ {pkg1.price_print}</span>
-                    </div>
+
+                    {features.length > 0 && (
+                      <ul className="space-y-5 mb-14 flex-grow">
+                        {features.map((item: string, i: number) => (
+                          <li key={i} className="flex items-start gap-4 text-text-medium text-sm font-light">
+                            <Check className="w-4 h-4 text-text-dark mt-1 shrink-0" strokeWidth={1} />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
                     )}
-                  </div>
-                  
-                  <Link 
-                    href={`/agendar/corporativo/${pkg1.slug}`} 
-                    className="mt-12 w-full py-5 bg-text-dark text-white text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium hover:bg-black transition-all flex items-center justify-center gap-3"
-                  >
-                    Ver Agenda Disponível
-                  </Link>
-                </div>
-              </motion.div>
-            )}
 
-            {/* Branding Pessoal */}
-            {pkg2 && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.2 }}
-                className="bg-white rounded-sm border border-text-dark shadow-2xl flex flex-col h-full overflow-hidden"
-              >
-                {/* Imagem Superior */}
-                <div className="relative h-72 md:h-80 w-full overflow-hidden shrink-0">
-                  <DynamicImage 
-                    category="corporativo"
-                    id={`pkg-${Math.floor(Math.random() * 1000)}`}
-                    alt="Capa do Pacote" 
-                    className="object-cover transition-transform duration-1000 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-                </div>
-                
-                {/* Detalhes Abaixo */}
-                <div className="p-10 md:p-14 flex flex-col flex-grow bg-white relative z-10 -mt-4 mx-4 mb-4 rounded-sm shadow-sm">
-                  <div className="mb-10 text-center">
-                    <h3 className="text-3xl mb-4 text-text-dark">{pkg2.name}</h3>
-                    <p className="text-text-light italic font-serif text-lg">Apresentação completa de marca</p>
-                  </div>
-                  
-                  <ul className="space-y-5 mb-14 flex-grow">
-                    {(pkg2.features && pkg2.features.length > 0 ? pkg2.features : [
-                      "25 Fotos em alta resolução",
-                      "Realizado em estúdio ou sua Empresa",
-                      "Até 03 trocas de roupa",
-                      "Fotos de 'Ação' (trabalhando/atendendo)",
-                      "Múltiplos cenários no mesmo local",
-                      "Imagens para site e redes sociais",
-                      "Guia de posicionamento e autoridade"
-                    ]).map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-4 text-text-medium text-sm font-light">
-                        <Check className="w-4 h-4 text-text-dark mt-1 shrink-0" strokeWidth={1} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+                    <div className="space-y-6 pt-10 border-t border-sand/20 text-center mt-auto">
+                      <div className="flex justify-between items-baseline gap-4">
+                        <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
+                        <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">
+                          R$ {pkg.price_digital}
+                        </span>
+                      </div>
+                      {Number(pkg.price_print) > 0 && (
+                        <div className="flex justify-between items-baseline gap-4">
+                          <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">
+                            {pkg.upgrade_label || "Digital + Impressão"}
+                          </span>
+                          <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">
+                            R$ {pkg.price_print}
+                          </span>
+                        </div>
+                      )}
+                    </div>
 
-                  <div className="space-y-6 pt-10 border-t border-sand/20 text-center">
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
-                      <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">R$ {pkg2.price_digital}</span>
-                    </div>
-                    {pkg2.price_print > 0 && (
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">{pkg2.upgrade_label}</span>
-                      <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">R$ {pkg2.price_print}</span>
-                    </div>
-                    )}
+                    <Link
+                      href={`/agendar/corporativo/${encodeURIComponent(pkg.slug || "")}`}
+                      className={`mt-12 w-full py-5 text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium transition-all flex items-center justify-center gap-3 ${
+                        isFeatured
+                          ? "border border-text-dark text-text-dark hover:bg-text-dark hover:text-white"
+                          : "bg-text-dark text-white hover:bg-black"
+                      }`}
+                    >
+                      Ver Agenda Disponível
+                    </Link>
                   </div>
-                  
-                  <Link 
-                    href={`/agendar/corporativo/${pkg2.slug}`} 
-                    className="mt-12 w-full py-5 border border-text-dark text-text-dark text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium hover:bg-text-dark hover:text-white transition-all flex items-center justify-center gap-3"
-                  >
-                    Ver Agenda Disponível
-                  </Link>
-                </div>
-              </motion.div>
-            )}
+                </motion.div>
+              );
+            })}
           </div>
         </div>
       </section>

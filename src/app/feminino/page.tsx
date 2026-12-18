@@ -15,10 +15,8 @@ export default function FemininoPage() {
   const [galleryImages, setGalleryImages] = React.useState<string[]>([]);
   const [session, setSession] = React.useState<SessionWithPackages | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const [acceptedPkg1, setAcceptedPkg1] = React.useState(false);
-  const [acceptedPkg2, setAcceptedPkg2] = React.useState(false);
-  const noticeRefPkg1 = React.useRef<AttentionNoticeBoxRef>(null);
-  const noticeRefPkg2 = React.useRef<AttentionNoticeBoxRef>(null);
+  const [acceptedPkgId, setAcceptedPkgId] = React.useState<string | null>(null);
+  const noticeRefs = React.useRef<Record<string, AttentionNoticeBoxRef | null>>({});
 
   React.useEffect(() => {
     async function loadSession() {
@@ -69,12 +67,13 @@ export default function FemininoPage() {
     );
   }
 
-  const getPackage = (tier: number) => {
-    return session?.session_packages?.find((p: Package) => p.tier_order === tier);
-  };
-
-  const pkg1 = getPackage(1);
-  const pkg2 = getPackage(2);
+  const activePackages = (session?.session_packages || []).filter((p: Package) => p.is_active !== false);
+  const gridColsClass =
+    activePackages.length >= 3
+      ? "md:grid-cols-2 lg:grid-cols-3 max-w-[1280px]"
+      : activePackages.length === 2
+        ? "md:grid-cols-2 max-w-[1100px]"
+        : "max-w-[600px]";
 
   return (
     <div className="flex flex-col w-full bg-pearl">
@@ -135,183 +134,109 @@ export default function FemininoPage() {
             <p className="text-text-light uppercase tracking-[0.4em] text-[10px] font-medium opacity-70">A sua melhor versão em foco</p>
           </div>
 
-          <div className={`grid grid-cols-1 ${pkg1 && pkg2 ? 'md:grid-cols-2' : ''} gap-8 max-w-[1100px] mx-auto`}>
-            {/* Pacote Essencial */}
-            {pkg1 && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                className="bg-white rounded-sm border border-sand/30 flex flex-col h-full overflow-hidden"
-              >
-                {/* Imagem Superior */}
-                <div className="relative h-72 md:h-80 w-full overflow-hidden shrink-0">
-                  <DynamicImage 
-                    category="feminino"
-                    id={`pkg-${Math.floor(Math.random() * 1000)}`}
-                    alt="Capa do Pacote" 
-                    className="object-cover transition-transform duration-1000 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-                </div>
-                
-                {/* Detalhes Abaixo */}
-                <div className="p-10 md:p-14 flex flex-col flex-grow bg-white relative z-10 -mt-4 mx-4 mb-4 rounded-sm shadow-sm">
-                  <div className="mb-10 text-center">
-                    <h3 className="text-3xl mb-4 text-blush">{pkg1.name}</h3>
-                    <p className="text-text-light italic font-serif text-lg">{pkg1.description || "Elegância e Autenticidade"}</p>
-                  </div>
-                  
-                  <ul className="space-y-5 mb-14 flex-grow">
-                    {(pkg1.features || [
-                      "15 Fotos em alta resolução",
-                      "Sessão em estúdio",
-                      "Até 02 trocas de looks",
-                      "Fotos impressas 15x21 inclusas",
-                      "Arquivo Digital entregue via galeria",
-                      "Direção de poses acolhedora"
-                    ]).map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-4 text-text-medium text-sm font-light">
-                        <Check className="w-4 h-4 text-blush mt-1 shrink-0" strokeWidth={1} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+          <div className={`grid grid-cols-1 ${gridColsClass} gap-8 mx-auto`}>
+            {activePackages.map((pkg, index) => {
+              const isAccepted = acceptedPkgId === pkg.id;
+              const isFeatured = index === 1 && activePackages.length >= 2;
+              const features = pkg.features || [];
 
-                  {/* Accessories notice */}
-                  <div className="pt-6 border-t border-sand/20">
-                    <AttentionNoticeBox
-                      ref={noticeRefPkg1}
-                      checked={acceptedPkg1}
-                      onChange={(val) => {
-                        setAcceptedPkg1(val);
-                        if (val) setAcceptedPkg2(false);
+              return (
+                <motion.div
+                  key={pkg.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.15 }}
+                  className={`bg-white rounded-sm border flex flex-col h-full overflow-hidden ${
+                    isFeatured ? "border-blush/30 shadow-2xl shadow-blush/5" : "border-sand/30"
+                  }`}
+                >
+                  {/* Imagem Superior */}
+                  <div className="relative h-72 md:h-80 w-full overflow-hidden shrink-0">
+                    <DynamicImage
+                      category="feminino"
+                      id={`pkg-${pkg.id}`}
+                      alt={pkg.name}
+                      className="object-cover transition-transform duration-1000 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
+                  </div>
+
+                  {/* Detalhes Abaixo */}
+                  <div className="p-10 md:p-14 flex flex-col flex-grow bg-white relative z-10 -mt-4 mx-4 mb-4 rounded-sm shadow-sm">
+                    <div className="mb-10 text-center">
+                      <h3 className="text-3xl mb-4 text-blush">{pkg.name}</h3>
+                      {pkg.description && (
+                        <p className="text-text-light italic font-serif text-lg">{pkg.description}</p>
+                      )}
+                    </div>
+
+                    {features.length > 0 && (
+                      <ul className="space-y-5 mb-14 flex-grow">
+                        {features.map((item: string, i: number) => (
+                          <li key={i} className="flex items-start gap-4 text-text-medium text-sm font-light">
+                            <Check className="w-4 h-4 text-blush mt-1 shrink-0" strokeWidth={1} />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {/* Accessories notice */}
+                    <div className="pt-6 border-t border-sand/20 mt-auto">
+                      <AttentionNoticeBox
+                        ref={(el) => {
+                          noticeRefs.current[pkg.id] = el;
+                        }}
+                        checked={isAccepted}
+                        onChange={(val) => setAcceptedPkgId(val ? pkg.id : null)}
+                        title="Dica para o seu ensaio:"
+                      >
+                        Os acessórios de festa (bolas, velas, bolo e confetes) <strong>não estão inclusos</strong>. Lembre-se de trazê-los no dia para criarmos uma ambientação linda e única para você!
+                      </AttentionNoticeBox>
+                    </div>
+
+                    <div className="space-y-6 pt-6 border-t border-sand/20">
+                      <div className="flex justify-between items-baseline gap-4">
+                        <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
+                        <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">
+                          R$ {pkg.price_digital}
+                        </span>
+                      </div>
+                      {Number(pkg.price_print) > 0 && (
+                        <div className="flex justify-between items-baseline gap-4">
+                          <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">
+                            {pkg.upgrade_label || "Digital + Impressão"}
+                          </span>
+                          <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">
+                            R$ {pkg.price_print}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <Link
+                      href={isAccepted ? `/agendar/feminino/${encodeURIComponent(pkg.slug || "")}` : "#"}
+                      onClick={(e) => {
+                        if (!isAccepted) {
+                          e.preventDefault();
+                          noticeRefs.current[pkg.id]?.triggerAttention();
+                        }
                       }}
-                      title="Dica para o seu ensaio:"
+                      className={`mt-12 w-full py-5 text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium transition-all flex items-center justify-center gap-3 cursor-pointer ${
+                        isAccepted
+                          ? isFeatured
+                            ? "bg-text-dark text-white hover:bg-black"
+                            : "bg-blush text-white hover:opacity-90"
+                          : "bg-gray-200 text-gray-400 hover:bg-gray-300"
+                      }`}
                     >
-                      Os acessórios de festa (bolas, velas, bolo e confetes) <strong>não estão inclusos</strong>. Lembre-se de trazê-los no dia para criarmos uma ambientação linda e única para você!
-                    </AttentionNoticeBox>
+                      Ver Agenda Disponível
+                    </Link>
                   </div>
-
-                  <div className="space-y-6 pt-6 border-t border-sand/20">
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
-                      <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">R$ {pkg1.price_digital}</span>
-                    </div>
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">{pkg1.upgrade_label}</span>
-                      <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">R$ {pkg1.price_print}</span>
-                    </div>
-                  </div>
-                  
-                  <Link 
-                    href={acceptedPkg1 ? `/agendar/feminino/${pkg1.slug}` : '#'} 
-                    onClick={(e) => {
-                      if (!acceptedPkg1) {
-                        e.preventDefault();
-                        noticeRefPkg1.current?.triggerAttention();
-                      }
-                    }}
-                    className={`mt-12 w-full py-5 text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium transition-all flex items-center justify-center gap-3 cursor-pointer ${
-                      acceptedPkg1
-                        ? 'bg-blush text-white hover:opacity-90'
-                        : 'bg-gray-200 text-gray-400 hover:bg-gray-300'
-                    }`}
-                  >
-                    Ver Agenda Disponível
-                  </Link>
-                </div>
-              </motion.div>
-            )}
-
-            {/* Pacote Celebração */}
-            {pkg2 && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.2 }}
-                className="bg-white rounded-sm border border-blush/30 shadow-2xl shadow-blush/5 flex flex-col h-full overflow-hidden"
-              >
-                {/* Imagem Superior */}
-                <div className="relative h-72 md:h-80 w-full overflow-hidden shrink-0">
-                  <DynamicImage 
-                    category="feminino"
-                    id={`pkg-${Math.floor(Math.random() * 1000)}`}
-                    alt="Capa do Pacote" 
-                    className="object-cover transition-transform duration-1000 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-                </div>
-                
-                {/* Detalhes Abaixo */}
-                <div className="p-10 md:p-14 flex flex-col flex-grow bg-white relative z-10 -mt-4 mx-4 mb-4 rounded-sm shadow-sm">
-                  <div className="mb-10 text-center">
-                    <h3 className="text-3xl mb-4 text-blush">{pkg2.name}</h3>
-                    <p className="text-text-light italic font-serif text-lg">{pkg2.description || "Sua história, seu legado"}</p>
-                  </div>
-                  
-                  <ul className="space-y-5 mb-14 flex-grow">
-                    {(pkg2.features || [
-                      "25 Fotos em alta resolução",
-                      "Sessão em estúdio or externa",
-                      "Até 04 trocas de looks",
-                      "Fotos impressas 15x21 inclusas",
-                      "Arquivo Digital entregue via galeria",
-                      "Consultoria completa de estilo"
-                    ]).map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-4 text-text-medium text-sm font-light">
-                        <Check className="w-4 h-4 text-blush mt-1 shrink-0" strokeWidth={1} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  {/* Accessories notice */}
-                  <div className="pt-6 border-t border-sand/20">
-                    <AttentionNoticeBox
-                      ref={noticeRefPkg2}
-                      checked={acceptedPkg2}
-                      onChange={(val) => {
-                        setAcceptedPkg2(val);
-                        if (val) setAcceptedPkg1(false);
-                      }}
-                      title="Dica para o seu ensaio:"
-                    >
-                      Os acessórios de festa (bolas, velas, bolo e confetes) <strong>não estão inclusos</strong>. Lembre-se de trazê-los no dia para criarmos uma ambientação linda e única para você!
-                    </AttentionNoticeBox>
-                  </div>
-
-                  <div className="space-y-6 pt-6 border-t border-sand/20">
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
-                      <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">R$ {pkg2.price_digital}</span>
-                    </div>
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">{pkg2.upgrade_label}</span>
-                      <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">R$ {pkg2.price_print}</span>
-                    </div>
-                  </div>
-                  
-                  <Link 
-                    href={acceptedPkg2 ? `/agendar/feminino/${pkg2.slug}` : '#'} 
-                    onClick={(e) => {
-                      if (!acceptedPkg2) {
-                        e.preventDefault();
-                        noticeRefPkg2.current?.triggerAttention();
-                      }
-                    }}
-                    className={`mt-12 w-full py-5 text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium transition-all flex items-center justify-center gap-3 cursor-pointer ${
-                      acceptedPkg2
-                        ? 'bg-text-dark text-white hover:bg-black'
-                        : 'bg-gray-200 text-gray-400 hover:bg-gray-300'
-                    }`}
-                  >
-                    Ver Agenda Disponível
-                  </Link>
-                </div>
-              </motion.div>
-            )}
+                </motion.div>
+              );
+            })}
           </div>
 
       {/* 3.1. Extras Unitários */}

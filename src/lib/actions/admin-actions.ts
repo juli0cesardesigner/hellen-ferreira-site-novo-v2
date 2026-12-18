@@ -926,20 +926,21 @@ export async function listSessionPackages(sessionId: string) {
     .from('session_packages')
     .select('*')
     .eq('session_id', sessionId)
-    .order('tier_order', { ascending: true });
+    .order('tier_order', { ascending: true })
+    .order('created_at', { ascending: true });
 
   if (error) {
     console.error("Erro ao listar pacotes:", error);
     return { packages: [] };
   }
 
-  return { packages: data };
+  return { packages: data || [] };
 }
 
 export async function createSessionPackage(sessionId: string, data: {
   name: string;
   slug: string;
-  description?: string;
+  description?: string | null;
   tier_order: number;
   price_digital: number;
   price_print: number;
@@ -948,37 +949,39 @@ export async function createSessionPackage(sessionId: string, data: {
   is_active?: boolean;
 }) {
   await validateAdmin();
-  const { error } = await getAdminClient()
+  const { data: created, error } = await getAdminClient()
     .from('session_packages')
     .insert([{
       session_id: sessionId,
       name: data.name,
       slug: data.slug,
-      description: data.description || null,
+      description: data.description ?? null,
       tier_order: data.tier_order,
       price_digital: data.price_digital,
       price_print: data.price_print,
       upgrade_label: data.upgrade_label || "",
       features: data.features || [],
       is_active: data.is_active ?? true,
-    }]);
+    }])
+    .select('*')
+    .single();
 
-  if (error) {
+  if (error || !created) {
     console.error("Erro ao criar pacote:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: error?.message || "Erro ao criar pacote." };
   }
 
   revalidatePath('/admin');
   revalidatePath('/agendar');
   revalidatePath('/ensaios');
   revalidatePath('/', 'layout');
-  return { success: true };
+  return { success: true, package: created };
 }
 
 export async function updateSessionPackage(id: string, updates: {
   name?: string;
   slug?: string;
-  description?: string;
+  description?: string | null;
   tier_order?: number;
   price_digital?: number;
   price_print?: number;
@@ -987,21 +990,34 @@ export async function updateSessionPackage(id: string, updates: {
   is_active?: boolean;
 }) {
   await validateAdmin();
-  const { error } = await getAdminClient()
-    .from('session_packages')
-    .update(updates)
-    .eq('id', id);
+  const payload: Record<string, unknown> = {};
+  if (updates.name !== undefined) payload.name = updates.name;
+  if (updates.slug !== undefined) payload.slug = updates.slug;
+  if ('description' in updates) payload.description = updates.description ?? null;
+  if (updates.tier_order !== undefined) payload.tier_order = updates.tier_order;
+  if (updates.price_digital !== undefined) payload.price_digital = updates.price_digital;
+  if (updates.price_print !== undefined) payload.price_print = updates.price_print;
+  if (updates.upgrade_label !== undefined) payload.upgrade_label = updates.upgrade_label;
+  if (updates.features !== undefined) payload.features = updates.features;
+  if (updates.is_active !== undefined) payload.is_active = updates.is_active;
 
-  if (error) {
+  const { data: updated, error } = await getAdminClient()
+    .from('session_packages')
+    .update(payload)
+    .eq('id', id)
+    .select('*')
+    .single();
+
+  if (error || !updated) {
     console.error("Erro ao atualizar pacote:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: error?.message || "Pacote não encontrado para atualização." };
   }
 
   revalidatePath('/admin');
   revalidatePath('/agendar');
   revalidatePath('/ensaios');
   revalidatePath('/', 'layout');
-  return { success: true };
+  return { success: true, package: updated };
 }
 
 export async function deleteSessionPackage(id: string) {

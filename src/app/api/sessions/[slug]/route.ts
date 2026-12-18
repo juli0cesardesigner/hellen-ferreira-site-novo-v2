@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { SESSIONS_DATA } from "@/lib/data/sessions";
 import { Package } from "@/types/database";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ slug: string }> }
@@ -33,11 +35,11 @@ export async function GET(
       return NextResponse.json({ session: staticSession });
     }
 
-    // Sort packages by tier_order
+    // Filter active packages and sort by tier_order
     if (session.session_packages) {
-      session.session_packages.sort(
-        (a: Package, b: Package) => a.tier_order - b.tier_order
-      );
+      session.session_packages = session.session_packages
+        .filter((p: Package) => p.is_active !== false)
+        .sort((a: Package, b: Package) => a.tier_order - b.tier_order);
     }
 
     return NextResponse.json({ session });

@@ -64,12 +64,13 @@ export default function CasalPage() {
     );
   }
 
-  const getPackage = (tier: number) => {
-    return session?.session_packages?.find((p: Package) => p.tier_order === tier);
-  };
-
-  const pkg1 = getPackage(1);
-  const pkg2 = getPackage(2);
+  const activePackages = (session?.session_packages || []).filter((p: Package) => p.is_active !== false);
+  const gridColsClass =
+    activePackages.length >= 3
+      ? "md:grid-cols-2 lg:grid-cols-3 max-w-[1280px]"
+      : activePackages.length === 2
+        ? "md:grid-cols-2 max-w-[1100px]"
+        : "max-w-[600px]";
 
   return (
     <div className="flex flex-col w-full bg-pearl">
@@ -130,138 +131,84 @@ export default function CasalPage() {
             <p className="text-text-light uppercase tracking-[0.4em] text-[10px] font-medium opacity-70">A sua história em cada clique</p>
           </div>
 
-          <div className={`grid grid-cols-1 ${pkg1 && pkg2 ? 'md:grid-cols-2' : ''} gap-8 max-w-[1100px] mx-auto`}>
-            {/* Pacote Encontro */}
-            {pkg1 && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                className="bg-white rounded-sm border border-sand/30 flex flex-col h-full overflow-hidden"
-              >
-                {/* Imagem Superior */}
-                <div className="relative h-72 md:h-80 w-full overflow-hidden shrink-0">
-                  <DynamicImage 
-                    category="casal"
-                    id={`pkg-${Math.floor(Math.random() * 1000)}`}
-                    alt="Capa do Pacote" 
-                    className="object-cover transition-transform duration-1000 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-                </div>
-                
-                {/* Detalhes Abaixo */}
-                <div className="p-10 md:p-14 flex flex-col flex-grow bg-white relative z-10 -mt-4 mx-4 mb-4 rounded-sm shadow-sm">
-                  <div className="mb-10 text-center">
-                    <h3 className="text-3xl mb-4 text-blush">{pkg1.name}</h3>
-                    <p className="text-text-light italic font-serif text-lg">{pkg1.description || "Leve e Intimista"}</p>
-                  </div>
-                  
-                  <ul className="space-y-5 mb-14 flex-grow">
-                    {(pkg1.features || [
-                      "15 Fotos digitais tratadas",
-                      "Sessão em estúdio",
-                      "Duração de até 01 hora",
-                      "Guia de poses e direção afetiva",
-                      "Entrega via galeria online",
-                      "Curadoria de momentos reais"
-                    ]).map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-4 text-text-medium text-sm font-light">
-                        <Check className="w-4 h-4 text-blush mt-1 shrink-0" strokeWidth={1} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+          <div className={`grid grid-cols-1 ${gridColsClass} gap-8 mx-auto`}>
+            {activePackages.map((pkg, index) => {
+              const isFeatured = index === 1 && activePackages.length >= 2;
+              const features = pkg.features || [];
 
-                  <div className="space-y-6 pt-12 border-t border-sand/20">
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
-                      <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">R$ {pkg1.price_digital}</span>
+              return (
+                <motion.div
+                  key={pkg.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.15 }}
+                  className={`bg-white rounded-sm border flex flex-col h-full overflow-hidden ${
+                    isFeatured ? "border-blush/30 shadow-2xl" : "border-sand/30"
+                  }`}
+                >
+                  {/* Imagem Superior */}
+                  <div className="relative h-72 md:h-80 w-full overflow-hidden shrink-0">
+                    <DynamicImage
+                      category="casal"
+                      id={`pkg-${pkg.id}`}
+                      alt={pkg.name}
+                      className="object-cover transition-transform duration-1000 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
+                  </div>
+
+                  {/* Detalhes Abaixo */}
+                  <div className="p-10 md:p-14 flex flex-col flex-grow bg-white relative z-10 -mt-4 mx-4 mb-4 rounded-sm shadow-sm">
+                    <div className="mb-10 text-center">
+                      <h3 className="text-3xl mb-4 text-blush">{pkg.name}</h3>
+                      {pkg.description && (
+                        <p className="text-text-light italic font-serif text-lg">{pkg.description}</p>
+                      )}
                     </div>
-                    {pkg1.price_print > 0 && (
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">{pkg1.upgrade_label}</span>
-                      <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">R$ {pkg1.price_print}</span>
-                    </div>
+
+                    {features.length > 0 && (
+                      <ul className="space-y-5 mb-14 flex-grow">
+                        {features.map((item: string, i: number) => (
+                          <li key={i} className="flex items-start gap-4 text-text-medium text-sm font-light">
+                            <Check className="w-4 h-4 text-blush mt-1 shrink-0" strokeWidth={1} />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
                     )}
-                  </div>
-                  
-                  <Link 
-                    href={`/agendar/casal/${pkg1.slug}`} 
-                    className="mt-12 w-full py-5 bg-blush text-white text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium hover:opacity-90 transition-all flex items-center justify-center gap-3"
-                  >
-                    Ver Agenda Disponível
-                  </Link>
-                </div>
-              </motion.div>
-            )}
 
-            {/* Aventura a Dois */}
-            {pkg2 && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.2 }}
-                className="bg-white rounded-sm border border-blush/30 shadow-2xl flex flex-col h-full overflow-hidden"
-              >
-                {/* Imagem Superior */}
-                <div className="relative h-72 md:h-80 w-full overflow-hidden shrink-0">
-                  <DynamicImage 
-                    category="casal"
-                    id={`pkg-${Math.floor(Math.random() * 1000)}`}
-                    alt="Capa do Pacote" 
-                    className="object-cover transition-transform duration-1000 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-                </div>
-                
-                {/* Detalhes Abaixo */}
-                <div className="p-10 md:p-14 flex flex-col flex-grow bg-white relative z-10 -mt-4 mx-4 mb-4 rounded-sm shadow-sm">
-                  <div className="mb-10 text-center">
-                    <h3 className="text-3xl mb-4 text-blush">{pkg2.name}</h3>
-                    <p className="text-text-light italic font-serif text-lg">{pkg2.description || "Um dia inesquecível"}</p>
-                  </div>
-                  
-                  <ul className="space-y-5 mb-14 flex-grow">
-                    {(pkg2.features || [
-                      "30 Fotos digitais tratadas",
-                      "Sessão em locação externa escolhida",
-                      "Ideal para parques, cafés ou cenários urbanos",
-                      "Cobertura de estilo Life Style",
-                      "Galeria completa personalizada",
-                      "Edição poética e sensível",
-                      "Consultoria para o destino"
-                    ]).map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-4 text-text-medium text-sm font-light">
-                        <Check className="w-4 h-4 text-blush mt-1 shrink-0" strokeWidth={1} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+                    <div className="space-y-6 pt-12 border-t border-sand/20 mt-auto">
+                      <div className="flex justify-between items-baseline gap-4">
+                        <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
+                        <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">
+                          R$ {pkg.price_digital}
+                        </span>
+                      </div>
+                      {Number(pkg.price_print) > 0 && (
+                        <div className="flex justify-between items-baseline gap-4">
+                          <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">
+                            {pkg.upgrade_label || "Digital + Impressão"}
+                          </span>
+                          <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">
+                            R$ {pkg.price_print}
+                          </span>
+                        </div>
+                      )}
+                    </div>
 
-                  <div className="space-y-6 pt-12 border-t border-sand/20">
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
-                      <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">R$ {pkg2.price_digital}</span>
-                    </div>
-                    {pkg2.price_print > 0 && (
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">{pkg2.upgrade_label}</span>
-                      <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">R$ {pkg2.price_print}</span>
-                    </div>
-                    )}
+                    <Link
+                      href={`/agendar/casal/${encodeURIComponent(pkg.slug || "")}`}
+                      className={`mt-12 w-full py-5 text-white text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium transition-all flex items-center justify-center gap-3 ${
+                        isFeatured ? "bg-text-dark hover:bg-black" : "bg-blush hover:opacity-90"
+                      }`}
+                    >
+                      Ver Agenda Disponível
+                    </Link>
                   </div>
-                  
-                  <Link 
-                    href={`/agendar/casal/${pkg2.slug}`} 
-                    className="mt-16 w-full py-6 bg-text-dark text-white text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium hover:bg-black transition-all flex items-center justify-center gap-3"
-                  >
-                    Ver Agenda Disponível
-                  </Link>
-                </div>
-              </motion.div>
-            )}
+                </motion.div>
+              );
+            })}
           </div>
 
       {/* 3.1. Extras Unitários */}

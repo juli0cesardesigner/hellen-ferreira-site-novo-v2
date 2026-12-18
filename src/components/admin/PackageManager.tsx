@@ -127,14 +127,14 @@ export function PackageManager({ sessionId, sessionName, isOpen, onClose, onUpda
   function openEditForm(pkg: PackageData) {
     setEditingPackage(pkg);
     setFormName(pkg.name);
-    setFormSlug(pkg.slug);
+    setFormSlug(pkg.slug || "");
     setFormDescription(pkg.description || "");
-    setFormTierOrder(pkg.tier_order);
-    setFormPriceDigital(pkg.price_digital);
-    setFormPricePrint(pkg.price_print);
+    setFormTierOrder(Number(pkg.tier_order) || 1);
+    setFormPriceDigital(Number(pkg.price_digital) || 0);
+    setFormPricePrint(Number(pkg.price_print) || 0);
     setFormUpgradeLabel(pkg.upgrade_label || "");
     setFormFeatures(pkg.features && pkg.features.length > 0 ? [...pkg.features] : [""]);
-    setFormIsActive(pkg.is_active);
+    setFormIsActive(pkg.is_active !== false);
     setIsFormOpen(true);
   }
 
@@ -174,41 +174,44 @@ export function PackageManager({ sessionId, sessionName, isOpen, onClose, onUpda
       return;
     }
 
+    const sanitizedSlug = generateSlug(formSlug.trim() || formName);
     const data = {
       name: formName.trim(),
-      slug: formSlug.trim() || generateSlug(formName),
-      description: formDescription.trim() || undefined,
-      tier_order: formTierOrder,
-      price_digital: formPriceDigital,
-      price_print: formPricePrint,
-      upgrade_label: formUpgradeLabel,
-      features: formFeatures.filter(f => f.trim() !== ""),
+      slug: sanitizedSlug || generateSlug(formName),
+      description: formDescription.trim() || null,
+      tier_order: Number(formTierOrder) || 1,
+      price_digital: Number(formPriceDigital) || 0,
+      price_print: Number(formPricePrint) || 0,
+      upgrade_label: formUpgradeLabel.trim(),
+      features: formFeatures.map(f => f.trim()).filter(f => f !== ""),
       is_active: formIsActive,
     };
 
     setIsSaving(true);
 
-    let res;
-    if (editingPackage) {
-      res = await updateSessionPackage(editingPackage.id, data);
-    } else {
-      res = await createSessionPackage(sessionId, data);
-    }
+    try {
+      const res = editingPackage
+        ? await updateSessionPackage(editingPackage.id, data)
+        : await createSessionPackage(sessionId, data);
 
-    if (res.success) {
-      showNotification(
-        editingPackage ? "Pacote atualizado com sucesso!" : "Pacote criado com sucesso!",
-        "success"
-      );
-      await loadPackages();
-      onUpdated();
-      setIsFormOpen(false);
-      resetForm();
-    } else {
-      showNotification(res.error || "Erro ao salvar pacote.", "error");
+      if (res.success) {
+        showNotification(
+          editingPackage ? "Pacote atualizado com sucesso!" : "Pacote criado com sucesso!",
+          "success"
+        );
+        await loadPackages();
+        onUpdated();
+        setIsFormOpen(false);
+        resetForm();
+      } else {
+        showNotification(res.error || "Erro ao salvar pacote.", "error");
+      }
+    } catch (err) {
+      console.error("Erro inesperado ao salvar pacote:", err);
+      showNotification("Erro de comunicação ao salvar pacote. Tente novamente.", "error");
+    } finally {
+      setIsSaving(false);
     }
-
-    setIsSaving(false);
   };
 
   const handleDeletePackage = async (id: string, name: string) => {
@@ -219,16 +222,22 @@ export function PackageManager({ sessionId, sessionName, isOpen, onClose, onUpda
       cancelLabel: "Cancelar",
       onConfirm: async () => {
         setIsSaving(true);
-        const res = await deleteSessionPackage(id);
-        if (res.success) {
-          showNotification("Pacote excluído com sucesso!", "success");
-          await loadPackages();
-          onUpdated();
-        } else {
-          showNotification(res.error || "Erro ao excluir pacote.", "error");
+        try {
+          const res = await deleteSessionPackage(id);
+          if (res.success) {
+            showNotification("Pacote excluído com sucesso!", "success");
+            await loadPackages();
+            onUpdated();
+          } else {
+            showNotification(res.error || "Erro ao excluir pacote.", "error");
+          }
+        } catch (err) {
+          console.error("Erro inesperado ao excluir pacote:", err);
+          showNotification("Erro de comunicação ao excluir pacote.", "error");
+        } finally {
+          closeConfirm();
+          setIsSaving(false);
         }
-        closeConfirm();
-        setIsSaving(false);
       },
       variant: "danger"
     });
@@ -496,29 +505,23 @@ export function PackageManager({ sessionId, sessionName, isOpen, onClose, onUpda
                         <label className="text-[10px] font-bold text-[var(--color-admin-text-muted)] uppercase tracking-wider ml-1">
                           Preço Digital <span className="text-red-500">*</span>
                         </label>
-                        <div className="relative">
-                          <span className="absolute left-5 top-1/2 -translate-y-1/2 text-[14px] font-bold text-slate-400">R$</span>
-                          <input 
-                            type="text"
-                            value={formatCurrencyBRL(formPriceDigital)}
-                            onChange={(e) => setFormPriceDigital(parseCurrencyBRL(e.target.value))}
-                            className="w-full bg-[var(--color-admin-bg)] border-2 border-[var(--color-admin-border)] rounded-xl pl-12 pr-5 py-4 text-[14px] font-black text-[var(--color-admin-text)] outline-none focus:border-[var(--color-admin-accent)] transition-all"
-                          />
-                        </div>
+                        <input 
+                          type="text"
+                          value={formatCurrencyBRL(formPriceDigital)}
+                          onChange={(e) => setFormPriceDigital(parseCurrencyBRL(e.target.value))}
+                          className="w-full bg-[var(--color-admin-bg)] border-2 border-[var(--color-admin-border)] rounded-xl px-5 py-4 text-[14px] font-black text-[var(--color-admin-text)] outline-none focus:border-[var(--color-admin-accent)] transition-all"
+                        />
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-bold text-[var(--color-admin-text-muted)] uppercase tracking-wider ml-1">
                           Preço Impresso
                         </label>
-                        <div className="relative">
-                          <span className="absolute left-5 top-1/2 -translate-y-1/2 text-[14px] font-bold text-slate-400">R$</span>
-                          <input 
-                            type="text"
-                            value={formatCurrencyBRL(formPricePrint)}
-                            onChange={(e) => setFormPricePrint(parseCurrencyBRL(e.target.value))}
-                            className="w-full bg-[var(--color-admin-bg)] border-2 border-[var(--color-admin-border)] rounded-xl pl-12 pr-5 py-4 text-[14px] font-black text-[var(--color-admin-text)] outline-none focus:border-[var(--color-admin-accent)] transition-all"
-                          />
-                        </div>
+                        <input 
+                          type="text"
+                          value={formatCurrencyBRL(formPricePrint)}
+                          onChange={(e) => setFormPricePrint(parseCurrencyBRL(e.target.value))}
+                          className="w-full bg-[var(--color-admin-bg)] border-2 border-[var(--color-admin-border)] rounded-xl px-5 py-4 text-[14px] font-black text-[var(--color-admin-text)] outline-none focus:border-[var(--color-admin-accent)] transition-all"
+                        />
                       </div>
                     </div>
 

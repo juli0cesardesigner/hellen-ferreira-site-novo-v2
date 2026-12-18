@@ -15,10 +15,8 @@ export default function GestantePage() {
   const [galleryImages, setGalleryImages] = React.useState<string[]>([]);
   const [session, setSession] = React.useState<SessionWithPackages | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const [acceptedPkg1, setAcceptedPkg1] = React.useState(false);
-  const [acceptedPkg2, setAcceptedPkg2] = React.useState(false);
-  const noticeRefPkg1 = React.useRef<AttentionNoticeBoxRef>(null);
-  const noticeRefPkg2 = React.useRef<AttentionNoticeBoxRef>(null);
+  const [acceptedPkgId, setAcceptedPkgId] = React.useState<string | null>(null);
+  const noticeRefs = React.useRef<Record<string, AttentionNoticeBoxRef | null>>({});
 
   React.useEffect(() => {
     async function loadSession() {
@@ -71,12 +69,13 @@ export default function GestantePage() {
     );
   }
 
-  const getPackage = (tier: number) => {
-    return session?.session_packages?.find((p: Package) => p.tier_order === tier);
-  };
-
-  const pkg1 = getPackage(1);
-  const pkg2 = getPackage(2);
+  const activePackages = (session?.session_packages || []).filter((p: Package) => p.is_active !== false);
+  const gridColsClass =
+    activePackages.length >= 3
+      ? "md:grid-cols-2 lg:grid-cols-3 gap-12 max-w-[1280px]"
+      : activePackages.length === 2
+        ? "md:grid-cols-2 gap-20 max-w-[1100px]"
+        : "max-w-[600px]";
 
   return (
     <div className="flex flex-col w-full bg-pearl">
@@ -137,183 +136,114 @@ export default function GestantePage() {
             <p className="text-text-light uppercase tracking-[0.4em] text-[10px] font-medium opacity-70">Preços Válidos para 2026</p>
           </div>
 
-          <div className={`grid grid-cols-1 ${pkg1 && pkg2 ? 'md:grid-cols-2' : 'max-w-[600px]'} gap-20 max-w-[1100px] mx-auto`}>
-            {/* Celebração (Tier 1) */}
-            {pkg1 && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                className="bg-white rounded-sm border border-sand/30 flex flex-col transition-all duration-700 overflow-hidden"
-              >
-                <div className="relative h-64 w-full overflow-hidden">
-                  <DynamicImage 
-                    category="gestante"
-                    id="celebracao"
-                    alt="Ensaio Celebração" 
-                    className="object-cover transition-transform duration-700 hover:scale-105"
-                  />
-                </div>
-                  <div className="p-16 flex flex-col flex-grow">
-                  <div className="mb-14">
-                    <h3 className="text-4xl mb-4">{pkg1.name}</h3>
-                    <p className="text-text-light italic font-serif text-lg">{pkg1.description || "Leve e memorável"}</p>
-                  </div>
-                  
-                  <ul className="space-y-6 mb-20 flex-grow">
-                    {(pkg1.features || [
-                      "25 Fotos em alta resolution",
-                      "2 trocas de roupa (acervo incluso)",
-                      "Estúdio ou Externa",
-                      "Entrega em formato digital",
-                      "Galeria online por 6 meses"
-                    ]).map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-5 text-text-medium text-sm font-light">
-                        <Check className="w-4 h-4 text-blush mt-1 shrink-0" strokeWidth={1} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+          <div className={`grid grid-cols-1 ${gridColsClass} mx-auto`}>
+            {activePackages.map((pkg, index) => {
+              const isAccepted = acceptedPkgId === pkg.id;
+              const isFeatured = index === 1 && activePackages.length >= 2;
+              const features = pkg.features || [];
 
-                  <div className="space-y-6 pt-12 border-t border-sand/20">
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
-                      <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">R$ {pkg1.price_digital}</span>
+              return (
+                <motion.div
+                  key={pkg.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.15 }}
+                  className={`bg-white rounded-sm border flex flex-col relative transition-all duration-700 overflow-hidden ${
+                    isFeatured ? "border-sand/40" : "border-sand/30"
+                  }`}
+                >
+                  {isFeatured && (
+                    <div className="absolute top-4 right-4 z-10 bg-sand/80 backdrop-blur-sm text-text-dark px-6 py-2 text-[9px] tracking-[0.4em] uppercase font-bold">
+                      Exclusivo
                     </div>
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">{pkg1.upgrade_label}</span>
-                      <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">R$ {pkg1.price_print}</span>
-                    </div>
+                  )}
+                  <div className="relative h-64 w-full overflow-hidden">
+                    <DynamicImage
+                      category="gestante"
+                      id={index === 0 ? "celebracao" : index === 1 ? "legado" : `pkg-${pkg.id}`}
+                      alt={pkg.name}
+                      className="object-cover transition-transform duration-700 hover:scale-105"
+                    />
                   </div>
-                  
-                  <div className="pt-6 border-t border-sand/20">
-                    <AttentionNoticeBox
-                      ref={noticeRefPkg1}
-                      checked={acceptedPkg1}
-                      onChange={(val) => {
-                        setAcceptedPkg1(val);
-                        if (val) setAcceptedPkg2(false);
+                  <div className="p-12 md:p-16 flex flex-col flex-grow">
+                    <div className="mb-14">
+                      <h3 className="text-4xl mb-4">{pkg.name}</h3>
+                      {pkg.description && (
+                        <p className="text-text-light italic font-serif text-lg">{pkg.description}</p>
+                      )}
+                    </div>
+
+                    {features.length > 0 && (
+                      <ul className="space-y-6 mb-20 flex-grow">
+                        {features.map((item: string, i: number) => (
+                          <li key={i} className="flex items-start gap-5 text-text-medium text-sm font-light">
+                            <Check
+                              className={`w-4 h-4 mt-1 shrink-0 ${isFeatured ? "text-warm-gold" : "text-blush"}`}
+                              strokeWidth={1}
+                            />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    <div className="space-y-6 pt-12 border-t border-sand/20 mt-auto">
+                      <div className="flex justify-between items-baseline gap-4">
+                        <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
+                        <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">
+                          R$ {pkg.price_digital}
+                        </span>
+                      </div>
+                      {Number(pkg.price_print) > 0 && (
+                        <div className="flex justify-between items-baseline gap-4">
+                          <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">
+                            {pkg.upgrade_label || "Digital + Impressão"}
+                          </span>
+                          <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">
+                            R$ {pkg.price_print}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-6 border-t border-sand/20 mt-6">
+                      <AttentionNoticeBox
+                        ref={(el) => {
+                          noticeRefs.current[pkg.id] = el;
+                        }}
+                        checked={isAccepted}
+                        onChange={(val) => setAcceptedPkgId(val ? pkg.id : null)}
+                        title="Sobre as roupas:"
+                      >
+                        • Mãe: peças disponíveis no estúdio
+                        <br />
+                        • Pai: traz as suas opções (ajudo a harmonizar)
+                        <br />
+                        • Bebê: traga detalhes com valor afetivo (sapatinhos, peças especiais)
+                      </AttentionNoticeBox>
+                    </div>
+
+                    <Link
+                      href={isAccepted ? `/agendar/gestante/${encodeURIComponent(pkg.slug || "")}` : "#"}
+                      onClick={(e) => {
+                        if (!isAccepted) {
+                          e.preventDefault();
+                          noticeRefs.current[pkg.id]?.triggerAttention();
+                        }
                       }}
-                      title="Sobre as roupas:"
+                      className={`mt-8 w-full py-6 text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium transition-all flex items-center justify-center gap-3 cursor-pointer ${
+                        isAccepted
+                          ? "bg-blush text-white hover:bg-[#C29088]"
+                          : "bg-gray-200 text-gray-400 hover:bg-gray-300"
+                      }`}
                     >
-                      • Mãe: peças disponíveis no estúdio
-                      <br />
-                      • Pai: traz as suas opções (ajudo a harmonizar)
-                      <br />
-                      • Bebê: traga detalhes com valor afetivo (sapatinhos, peças especiais)
-                    </AttentionNoticeBox>
+                      Ver Agenda Disponível
+                    </Link>
                   </div>
-
-                  <Link 
-                    href={acceptedPkg1 ? `/agendar/gestante/${pkg1.slug}` : '#'} 
-                    onClick={(e) => {
-                      if (!acceptedPkg1) {
-                        e.preventDefault();
-                        noticeRefPkg1.current?.triggerAttention();
-                      }
-                    }}
-                    className={`mt-8 w-full py-6 text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium transition-all flex items-center justify-center gap-3 cursor-pointer ${
-                      acceptedPkg1
-                        ? 'bg-blush text-white hover:bg-[#C29088]'
-                        : 'bg-gray-200 text-gray-400 hover:bg-gray-300'
-                    }`}
-                  >
-                    Ver Agenda Disponível
-                  </Link>
-                </div>
-              </motion.div>
-            )}
-
-            {/* Legado (Tier 2) */}
-            {pkg2 && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.2 }}
-                className="bg-white rounded-sm border border-sand/40 flex flex-col relative transition-all duration-700 overflow-hidden"
-              >
-                <div className="absolute top-4 right-4 z-10 bg-sand/80 backdrop-blur-sm text-text-dark px-6 py-2 text-[9px] tracking-[0.4em] uppercase font-bold">
-                  Exclusivo
-                </div>
-                <div className="relative h-64 w-full overflow-hidden">
-                  <DynamicImage 
-                    category="gestante"
-                    id="legado"
-                    alt="Ensaio Legado" 
-                    className="object-cover transition-transform duration-700 hover:scale-105"
-                  />
-                </div>
-                <div className="p-16 flex flex-col flex-grow">
-                  <div className="mb-14">
-                    <h3 className="text-4xl mb-4">{pkg2.name}</h3>
-                    <p className="text-text-light italic font-serif text-lg">{pkg2.description || "Uma obra de arte completa"}</p>
-                  </div>
-                  
-                  <ul className="space-y-6 mb-20 flex-grow">
-                    {(pkg2.features || [
-                      "45 Fotos em alta resolução",
-                      "3 trocas de roupa (acervo incluso)",
-                      "Estúdio ou Externa",
-                      "Look adicional: R$ 50",
-                      "Entrega prioritária",
-                      "Consultoria de figurino completa"
-                    ]).map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-5 text-text-medium text-sm font-light">
-                        <Check className="w-4 h-4 text-warm-gold mt-1 shrink-0" strokeWidth={1} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="space-y-6 pt-12 border-t border-sand/20">
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
-                      <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">R$ {pkg2.price_digital}</span>
-                    </div>
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">{pkg2.upgrade_label}</span>
-                      <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">R$ {pkg2.price_print}</span>
-                    </div>
-                  </div>
-
-                  <div className="pt-6 border-t border-sand/20">
-                    <AttentionNoticeBox
-                      ref={noticeRefPkg2}
-                      checked={acceptedPkg2}
-                      onChange={(val) => {
-                        setAcceptedPkg2(val);
-                        if (val) setAcceptedPkg1(false);
-                      }}
-                      title="Sobre as roupas:"
-                    >
-                      • Mãe: peças disponíveis no estúdio
-                      <br />
-                      • Pai: traz as suas opções (ajudo a harmonizar)
-                      <br />
-                      • Bebê: traga detalhes com valor afetivo (sapatinhos, peças especiais)
-                    </AttentionNoticeBox>
-                  </div>
-
-                  <Link 
-                    href={acceptedPkg2 ? `/agendar/gestante/${pkg2.slug}` : '#'} 
-                    onClick={(e) => {
-                      if (!acceptedPkg2) {
-                        e.preventDefault();
-                        noticeRefPkg2.current?.triggerAttention();
-                      }
-                    }}
-                    className={`mt-8 w-full py-6 text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium transition-all flex items-center justify-center gap-3 cursor-pointer ${
-                      acceptedPkg2
-                        ? 'bg-blush text-white hover:bg-[#C29088]'
-                        : 'bg-gray-200 text-gray-400 hover:bg-gray-300'
-                    }`}
-                  >
-                    Ver Agenda Disponível
-                  </Link>
-                </div>
-              </motion.div>
-            )}
+                </motion.div>
+              );
+            })}
           </div>
         </div>
       </section>

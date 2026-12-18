@@ -64,12 +64,13 @@ export default function CivilPage() {
     );
   }
 
-  const getPackage = (tier: number) => {
-    return session?.session_packages?.find((p: Package) => p.tier_order === tier);
-  };
-
-  const pkg1 = getPackage(1);
-  const pkg2 = getPackage(2);
+  const activePackages = (session?.session_packages || []).filter((p: Package) => p.is_active !== false);
+  const gridColsClass =
+    activePackages.length >= 3
+      ? "md:grid-cols-2 lg:grid-cols-3 max-w-[1280px]"
+      : activePackages.length === 2
+        ? "md:grid-cols-2 max-w-[1100px]"
+        : "max-w-[600px]";
 
   return (
     <div className="flex flex-col w-full bg-pearl">
@@ -130,140 +131,91 @@ export default function CivilPage() {
             <p className="text-text-light uppercase tracking-[0.4em] text-[10px] font-medium opacity-70">Memórias do grande Sim</p>
           </div>
 
-          <div className={`grid grid-cols-1 ${pkg1 && pkg2 ? 'md:grid-cols-2' : ''} gap-8 max-w-[1100px] mx-auto`}>
-            {/* O Sim no Cartório */}
-            {pkg1 && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                className="bg-white rounded-sm border border-sand/30 flex flex-col h-full overflow-hidden"
-              >
-                {/* Imagem Superior */}
-                <div className="relative h-72 md:h-80 w-full overflow-hidden shrink-0">
-                  <DynamicImage 
-                    category="civil"
-                    id={`pkg-${Math.floor(Math.random() * 1000)}`}
-                    alt="Capa do Pacote" 
-                    className="object-cover transition-transform duration-1000 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-                </div>
-                
-                {/* Detalhes Abaixo */}
-                <div className="p-10 md:p-14 flex flex-col flex-grow bg-white relative z-10 -mt-4 mx-4 mb-4 rounded-sm shadow-sm">
-                  <div className="mb-10 text-center text-text-dark">
-                    <Building2 className="w-8 h-8 mx-auto mb-6 opacity-40" strokeWidth={1} />
-                    <h3 className="text-3xl mb-4">{pkg1.name}</h3>
-                    <p className="text-text-light italic font-serif text-lg">Discreto e Intimista</p>
-                  </div>
-                  
-                  <ul className="space-y-5 mb-14 flex-grow">
-                    {(pkg1.features && pkg1.features.length > 0 ? pkg1.features : [
-                      "Cobertura completa da cerimônia no cartório",
-                      "30 Fotos editadas em alta resolução",
-                      "Fotos com padrinhos e familiares",
-                      "Mini ensaio dos noivos no local",
-                      "Entrega via galeria online personalizada",
-                      "Edição com foco na naturalidade"
-                    ]).map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-4 text-text-medium text-sm font-light">
-                        <Check className="w-4 h-4 text-sand mt-1 shrink-0" strokeWidth={1.5} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+          <div className={`grid grid-cols-1 ${gridColsClass} gap-8 mx-auto`}>
+            {activePackages.map((pkg, index) => {
+              const isFeatured = index === 1 && activePackages.length >= 2;
+              const features = pkg.features || [];
 
-                  <div className="space-y-6 pt-10 border-t border-sand/20">
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
-                      <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">R$ {pkg1.price_digital}</span>
+              return (
+                <motion.div
+                  key={pkg.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.15 }}
+                  className={`bg-white rounded-sm border border-sand/30 flex flex-col h-full overflow-hidden ${
+                    isFeatured ? "shadow-2xl" : ""
+                  }`}
+                >
+                  {/* Imagem Superior */}
+                  <div className="relative h-72 md:h-80 w-full overflow-hidden shrink-0">
+                    <DynamicImage
+                      category="civil"
+                      id={`pkg-${pkg.id}`}
+                      alt={pkg.name}
+                      className="object-cover transition-transform duration-1000 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
+                  </div>
+
+                  {/* Detalhes Abaixo */}
+                  <div className="p-10 md:p-14 flex flex-col flex-grow bg-white relative z-10 -mt-4 mx-4 mb-4 rounded-sm shadow-sm">
+                    <div className="mb-10 text-center text-text-dark">
+                      {index === 0 ? (
+                        <Building2 className="w-8 h-8 mx-auto mb-6 opacity-40" strokeWidth={1} />
+                      ) : (
+                        <MapPin className="w-8 h-8 mx-auto mb-6 opacity-40" strokeWidth={1} />
+                      )}
+                      <h3 className="text-3xl mb-4">{pkg.name}</h3>
+                      {pkg.description && (
+                        <p className="text-text-light italic font-serif text-lg">{pkg.description}</p>
+                      )}
                     </div>
-                    {pkg1.price_print > 0 && (
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">{pkg1.upgrade_label}</span>
-                      <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">R$ {pkg1.price_print}</span>
-                    </div>
+
+                    {features.length > 0 && (
+                      <ul className="space-y-5 mb-14 flex-grow">
+                        {features.map((item: string, i: number) => (
+                          <li key={i} className="flex items-start gap-4 text-text-medium text-sm font-light">
+                            <Check className="w-4 h-4 text-sand mt-1 shrink-0" strokeWidth={1.5} />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
                     )}
-                  </div>
-                  
-                  <Link 
-                    href={`/agendar/civil/${pkg1.slug}`} 
-                    className="mt-12 w-full py-5 border border-text-dark text-text-dark text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium hover:bg-text-dark hover:text-white transition-all shadow-xl shadow-sand/10 flex items-center justify-center gap-3"
-                  >
-                    Ver Agenda Disponível
-                  </Link>
-                </div>
-              </motion.div>
-            )}
 
-            {/* O Sim e Celebração */}
-            {pkg2 && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.2 }}
-                className="bg-white rounded-sm border border-sand/30 shadow-2xl flex flex-col h-full overflow-hidden"
-              >
-                {/* Imagem Superior */}
-                <div className="relative h-72 md:h-80 w-full overflow-hidden shrink-0">
-                  <DynamicImage 
-                    category="civil"
-                    id={`pkg-${Math.floor(Math.random() * 1000)}`}
-                    alt="Capa do Pacote" 
-                    className="object-cover transition-transform duration-1000 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-                </div>
-                
-                {/* Detalhes Abaixo */}
-                <div className="p-10 md:p-14 flex flex-col flex-grow bg-white relative z-10 -mt-4 mx-4 mb-4 rounded-sm shadow-sm">
-                  <div className="mb-10 text-center text-text-dark">
-                    <MapPin className="w-8 h-8 mx-auto mb-6 opacity-40" strokeWidth={1} />
-                    <h3 className="text-3xl mb-4">{pkg2.name}</h3>
-                    <p className="text-text-light italic font-serif text-lg">Sessão completa e romântica</p>
-                  </div>
-                  
-                  <ul className="space-y-5 mb-14 flex-grow">
-                    {(pkg2.features && pkg2.features.length > 0 ? pkg2.features : [
-                      "Cobertura da cerimônia no cartório",
-                      "50 Fotos editadas em alta resolução",
-                      "Mini Ensaio Externo (até 1h)",
-                      "Fotos com convidados e família",
-                      "Guia de melhores horários para a luz",
-                      "Galeria completa pronta para imprimir",
-                      "Consultoria para o mini ensaio"
-                    ]).map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-4 text-text-medium text-sm font-light">
-                        <Check className="w-4 h-4 text-sand mt-1 shrink-0" strokeWidth={1.5} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+                    <div className="space-y-6 pt-10 border-t border-sand/20 mt-auto">
+                      <div className="flex justify-between items-baseline gap-4">
+                        <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
+                        <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">
+                          R$ {pkg.price_digital}
+                        </span>
+                      </div>
+                      {Number(pkg.price_print) > 0 && (
+                        <div className="flex justify-between items-baseline gap-4">
+                          <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">
+                            {pkg.upgrade_label || "Digital + Impressão"}
+                          </span>
+                          <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">
+                            R$ {pkg.price_print}
+                          </span>
+                        </div>
+                      )}
+                    </div>
 
-                  <div className="space-y-6 pt-10 border-t border-sand/20">
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
-                      <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">R$ {pkg2.price_digital}</span>
-                    </div>
-                    {pkg2.price_print > 0 && (
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">{pkg2.upgrade_label}</span>
-                      <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">R$ {pkg2.price_print}</span>
-                    </div>
-                    )}
+                    <Link
+                      href={`/agendar/civil/${encodeURIComponent(pkg.slug || "")}`}
+                      className={`mt-12 w-full py-5 text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium transition-all flex items-center justify-center gap-3 ${
+                        isFeatured
+                          ? "bg-text-dark text-white hover:bg-black"
+                          : "border border-text-dark text-text-dark hover:bg-text-dark hover:text-white shadow-xl shadow-sand/10"
+                      }`}
+                    >
+                      Ver Agenda Disponível
+                    </Link>
                   </div>
-                  
-                  <Link 
-                    href={`/agendar/civil/${pkg2.slug}`} 
-                    className="mt-12 w-full py-5 bg-text-dark text-white text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium hover:bg-black transition-all flex items-center justify-center gap-3"
-                  >
-                    Ver Agenda Disponível
-                  </Link>
-                </div>
-              </motion.div>
-            )}
+                </motion.div>
+              );
+            })}
           </div>
         </div>
       </section>

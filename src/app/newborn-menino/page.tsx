@@ -65,12 +65,13 @@ export default function NewbornMeninoPage() {
     );
   }
 
-  const getPackage = (tier: number) => {
-    return session?.session_packages?.find((p: Package) => p.tier_order === tier);
-  };
-
-  const pkg1 = getPackage(1);
-  const pkg2 = getPackage(2);
+  const activePackages = (session?.session_packages || []).filter((p: Package) => p.is_active !== false);
+  const gridColsClass =
+    activePackages.length >= 3
+      ? "md:grid-cols-2 lg:grid-cols-3 gap-12 max-w-[1280px]"
+      : activePackages.length === 2
+        ? "md:grid-cols-2 gap-20 max-w-[1100px]"
+        : "max-w-[600px]";
 
   return (
     <div className="flex flex-col w-full bg-pearl">
@@ -131,128 +132,86 @@ export default function NewbornMeninoPage() {
             <p className="text-text-light uppercase tracking-[0.4em] text-[10px] font-medium opacity-70">Preços Válidos para 2026</p>
           </div>
 
-          <div className={`grid grid-cols-1 ${pkg1 && pkg2 ? 'md:grid-cols-2' : ''} gap-20 max-w-[1100px] mx-auto`}>
-            {/* Pacote BABY */}
-            {pkg1 && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                className="bg-white rounded-sm border border-sand/30 flex flex-col transition-all duration-700 overflow-hidden"
-              >
-                <div className="relative h-64 w-full overflow-hidden">
-                  <DynamicImage 
-                    category="newborn-menino"
-                    id="baby"
-                    alt="Ensaio Newborn Baby" 
-                    className="object-cover transition-transform duration-700 hover:scale-105"
-                  />
-                </div>
-                  <div className="p-16 flex flex-col flex-grow">
-                  <div className="mb-14">
-                    <h3 className="text-4xl mb-4 text-[#8B5E3C]">{pkg1.name}</h3>
-                    <p className="text-text-light italic font-serif text-lg">{pkg1.description || "Foco exclusivo no bebê"}</p>
-                  </div>
-                  
-                  <ul className="space-y-6 mb-20 flex-grow">
-                    {(pkg1.features || [
-                      "15 Fotos em alta resolução",
-                      "Somente o Baby",
-                      "2 cenários neutros",
-                      "Incluso: Acessórios e Roupas",
-                      "Entrega em formato digital",
-                      "Galeria online por 6 meses"
-                    ]).map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-5 text-text-medium text-sm font-light">
-                        <Check className="w-4 h-4 text-[#8B5E3C] mt-1 shrink-0" strokeWidth={1} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+          <div className={`grid grid-cols-1 ${gridColsClass} mx-auto`}>
+            {activePackages.map((pkg, index) => {
+              const isFeatured = index === 1 && activePackages.length >= 2;
+              const features = pkg.features || [];
 
-                  <div className="space-y-6 pt-12 border-t border-sand/20">
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
-                      <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">R$ {pkg1.price_digital}</span>
+              return (
+                <motion.div
+                  key={pkg.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.15 }}
+                  className={`bg-white rounded-sm border flex flex-col relative transition-all duration-700 overflow-hidden ${
+                    isFeatured ? "border-sand/40" : "border-sand/30"
+                  }`}
+                >
+                  {isFeatured && (
+                    <div className="absolute top-4 right-4 z-10 bg-sand/80 backdrop-blur-sm text-text-dark px-6 py-2 text-[9px] tracking-[0.4em] uppercase font-bold">
+                      Mais Completo
                     </div>
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">{pkg1.upgrade_label}</span>
-                      <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">R$ {pkg1.price_print}</span>
-                    </div>
+                  )}
+                  <div className="relative h-64 w-full overflow-hidden">
+                    <DynamicImage
+                      category="newborn-menino"
+                      id={index === 0 ? "baby" : index === 1 ? "familia" : `pkg-${pkg.id}`}
+                      alt={pkg.name}
+                      className="object-cover transition-transform duration-700 hover:scale-105"
+                    />
                   </div>
-                  
-                  <Link 
-                    href={`/agendar/newborn/${pkg1.slug}`} 
-                    className="mt-16 w-full py-6 bg-blush text-white text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium hover:bg-[#C29088] transition-all flex items-center justify-center gap-3"
-                  >
-                    Ver Agenda Disponível
-                  </Link>
-                </div>
-              </motion.div>
-            )}
-
-            {/* Pacote FAMÍLIA */}
-            {pkg2 && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.2 }}
-                className="bg-white rounded-sm border border-sand/40 flex flex-col relative transition-all duration-700 overflow-hidden"
-              >
-                <div className="absolute top-4 right-4 z-10 bg-sand/80 backdrop-blur-sm text-text-dark Custom-Label-Exclusive px-6 py-2 text-[9px] tracking-[0.4em] uppercase font-bold">
-                  Mais Completo
-                </div>
-                <div className="relative h-64 w-full overflow-hidden">
-                  <DynamicImage 
-                    category="newborn-menino"
-                    id="familia"
-                    alt="Ensaio Newborn Família" 
-                    className="object-cover transition-transform duration-700 hover:scale-105"
-                  />
-                </div>
-                <div className="p-16 flex flex-col flex-grow">
-                  <div className="mb-14">
-                    <h3 className="text-4xl mb-4 text-[#8B5E3C]">{pkg2.name}</h3>
-                    <p className="text-text-light italic font-serif text-lg">{pkg2.description || "O baby e as primeiras memórias em família"}</p>
-                  </div>
-                  
-                  <ul className="space-y-6 mb-20 flex-grow">
-                    {(pkg2.features || [
-                      "25 Fotos em alta resolução",
-                      "Baby + Pais e Irmãos",
-                      "1 cenário neutro + Free Style",
-                      "Incluso: Acessórios e Roupas (do Baby)",
-                      "Ambiente climatizado e seguro",
-                      "Entrega prioritária"
-                    ]).map((item: string, i: number) => (
-                      <li key={i} className="flex items-start gap-5 text-text-medium text-sm font-light">
-                        <Check className="w-4 h-4 text-[#C19A6B] mt-1 shrink-0" strokeWidth={1} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="space-y-6 pt-12 border-t border-sand/20">
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
-                      <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">R$ {pkg2.price_digital}</span>
+                  <div className="p-12 md:p-16 flex flex-col flex-grow">
+                    <div className="mb-14">
+                      <h3 className="text-4xl mb-4 text-[#8B5E3C]">{pkg.name}</h3>
+                      {pkg.description && (
+                        <p className="text-text-light italic font-serif text-lg">{pkg.description}</p>
+                      )}
                     </div>
-                    <div className="flex justify-between items-baseline gap-4">
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">{pkg2.upgrade_label}</span>
-                      <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">R$ {pkg2.price_print}</span>
-                    </div>
-                  </div>
 
-                  <Link 
-                    href={`/agendar/newborn/${pkg2.slug}`} 
-                    className="mt-16 w-full py-6 bg-blush text-white text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium hover:bg-[#C29088] transition-all flex items-center justify-center gap-3"
-                  >
-                    Ver Agenda Disponível
-                  </Link>
-                </div>
-              </motion.div>
-            )}
+                    {features.length > 0 && (
+                      <ul className="space-y-6 mb-20 flex-grow">
+                        {features.map((item: string, i: number) => (
+                          <li key={i} className="flex items-start gap-5 text-text-medium text-sm font-light">
+                            <Check
+                              className={`w-4 h-4 mt-1 shrink-0 ${isFeatured ? "text-[#C19A6B]" : "text-[#8B5E3C]"}`}
+                              strokeWidth={1}
+                            />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    <div className="space-y-6 pt-12 border-t border-sand/20 mt-auto">
+                      <div className="flex justify-between items-baseline gap-4">
+                        <span className="text-[10px] uppercase tracking-[0.2em] text-text-light">Digital</span>
+                        <span className="text-3xl font-serif text-text-dark whitespace-nowrap shrink-0">
+                          R$ {pkg.price_digital}
+                        </span>
+                      </div>
+                      {Number(pkg.price_print) > 0 && (
+                        <div className="flex justify-between items-baseline gap-4">
+                          <span className="text-[10px] uppercase tracking-[0.2em] text-text-light font-medium">
+                            {pkg.upgrade_label || "Digital + Impressão"}
+                          </span>
+                          <span className="text-3xl font-serif text-blush whitespace-nowrap shrink-0">
+                            R$ {pkg.price_print}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <Link
+                      href={`/agendar/newborn/${encodeURIComponent(pkg.slug || "")}`}
+                      className="mt-16 w-full py-6 bg-blush text-white text-center rounded-sm tracking-[0.3em] uppercase text-[10px] font-medium hover:bg-[#C29088] transition-all flex items-center justify-center gap-3"
+                    >
+                      Ver Agenda Disponível
+                    </Link>
+                  </div>
+                </motion.div>
+              );
+            })}
           </div>
 
       {/* 3.1. Extras Unitários */}

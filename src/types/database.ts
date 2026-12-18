@@ -98,14 +98,14 @@ export interface Package {
   id: string;
   session_id: string;
   name: string;
-  description: string;
+  description: string | null;
   price_digital: number;
   price_print: number;
   is_active: boolean;
   tier_order: number;
   upgrade_label?: string;
   slug?: string;
-  features?: string[];
+  features?: string[] | null;
 }
 
 export interface ChecklistItem {

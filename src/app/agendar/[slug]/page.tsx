@@ -44,8 +44,8 @@ export default async function AgendarSlugPage({ params, searchParams }: PageProp
   if (tier) {
     const tierNum = parseInt(tier);
     const pkg = session.session_packages?.find((p: Package) => p.tier_order === tierNum);
-    if (pkg) {
-      redirect(`/agendar/${slug}/${pkg.slug}`);
+    if (pkg && pkg.slug) {
+      redirect(`/agendar/${slug}/${encodeURIComponent(pkg.slug)}`);
     }
   }
 
